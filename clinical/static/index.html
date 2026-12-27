@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Clinical Data Platform</title>
+<style>
+:root{--bg:#f5f7f6;--card:#fff;--ink:#14231f;--soft:#5a6b66;--line:#d9e1de;--accent:#0b6b58;--on:#fff;--bad:#a3341f;--good:#0b6b58}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1614;--card:#182220;--ink:#e6eeeb;--soft:#9bada7;--line:#2b3a36;--accent:#5fcab0;--on:#0f1614;--bad:#ff9d87;--good:#5fcab0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:40px 20px 64px}
+h1{font-size:1.1rem;margin:0 0 32px;font-weight:600}
+h2{font-size:1.3rem;margin:48px 0 4px}
+p{margin:0 0 16px;max-width:68ch}.soft{color:var(--soft)}
+.answer{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+.answer b{font-size:6rem;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.answer p{flex:1 1 320px;font-size:1.15rem;margin:0}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+label{font-size:.85rem;color:var(--soft);display:grid;gap:4px}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
+label.check{display:flex;align-items:center;gap:8px;grid-column:1/-1}label.check input{width:auto}
+button{font:inherit;font-weight:600;border:1px solid var(--accent);background:var(--accent);color:var(--on);border-radius:6px;padding:9px 16px;cursor:pointer}
+button.alt{background:none;color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+#log{list-style:none;padding:0;margin:0}
+#log li{border-top:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:20px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 14px 8px 0;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:.85rem;color:var(--soft);font-weight:500;border:0}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.good{color:var(--good);font-weight:600}.bad{color:var(--bad);font-weight:600}
+</style>
+</head>
+<body><main>
+<h1>Mini Clinical Data Platform</h1>
+<div class="answer"><b id="answer">…</b>
+<p>patients aged 18 or over when they started metformin, with type 2 diabetes, had an HbA1c above 5.7% on a later day.</p></div>
+
+<h2>Ask a question</h2>
+<p class="soft">You get a count, never a record. Counts under 10 are refused, and so are answers that would expose a few people when compared with an earlier one.</p>
+<form id="form">
+<label>Diagnosis (SNOMED)<input name="diagnosis" placeholder="44054006"></label>
+<label>Drug (generic name)<input name="drug" placeholder="metformin"></label>
+<label>Lab test (LOINC)<input name="lab" placeholder="4548-4"></label>
+<label>Value above<input name="above" type="number" step="any"></label>
+<label>Value below<input name="below" type="number" step="any"></label>
+<label>Gender<select name="gender"><option value="">Any</option><option>F</option><option>M</option></select></label>
+<label>Minimum age at first use<input name="min_age" type="number" min="0" max="90"></label>
+<label class="check"><input name="lab_after_drug" type="checkbox" value="true">Lab test must be on a later day than the first drug date</label>
+<div><button>Count patients</button></div>
+</form>
+<div class="row" aria-label="Examples">
+<button class="alt" data-q="diagnosis=44054006">Type 2 diabetes</button>
+<button class="alt" data-q="drug=simvastatin&gender=F">Women on simvastatin</button>
+<button class="alt" data-q="lab=4548-4&above=9.5">Attack: single someone out</button>
+</div>
+<ul id="log" aria-live="polite"></ul>
+
+<h2>What cleaning did</h2>
+<p class="soft" id="leak"></p>
+<div class="scroll"><table><thead><tr><th>File<th class="n">Read<th class="n">Kept<th class="n">Removed</tr></thead><tbody id="files"></tbody></table></div>
+<div class="scroll" style="margin-top:24px"><table><thead><tr><th>File<th>What happened<th>Rule<th class="n">Rows</tr></thead><tbody id="rules"></tbody></table></div>
+
+<h2>Bad inputs</h2>
+<p class="soft" id="badnote">Each one was added to a sample of the data, and the pipeline was run again.</p>
+<div class="scroll"><table><thead><tr><th>Bad input<th>Response<th>Result</tr></thead><tbody id="bad"></tbody></table></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const words = s => s.replaceAll('_', ' ');
+const get = async url => { const r = await fetch(url); return {ok: r.ok, body: await r.json()}; };
+function row(body, cells) {
+  const tr = body.insertRow();
+  for (const [text, cls] of cells) { const td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; }
+}
+async function ask(query) {
+  const {ok, body} = await get('/count?' + query);
+  const li = document.createElement('li'), q = document.createElement('span'), a = document.createElement('span');
+  q.textContent = [...new URLSearchParams(query)].map(([k, v]) => words(k) + ': ' + v).join(', ') || 'no filters';
+  if (ok && body.status === 'ok') { a.textContent = body.count.toLocaleString() + ' patients'; a.className = 'good'; }
+  else { a.textContent = ok ? 'Refused. ' + body.reason : 'Not valid: ' + body.detail.map(d => d.msg.replace('Value error, ', '')).join('; '); a.className = 'bad'; }
+  li.append(q, a); $('log').prepend(li);
+}
+$('form').onsubmit = e => { e.preventDefault(); ask(new URLSearchParams([...new FormData(e.target)].filter(([, v]) => v !== '')).toString()); };
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => ask(b.dataset.q));
+get('/research-question').then(({body}) => $('answer').textContent = body.count ?? 'Refused');
+get('/quality-report').then(({body}) => {
+  $('leak').textContent = 'Every row read is either kept or logged with a reason. Leak check ' + body.leak_check + '.';
+  for (const f of body.files) {
+    row($('files'), [[f.file], [f.read.toLocaleString(), 'n'], [f.kept.toLocaleString(), 'n'], [(f.read - f.kept).toLocaleString(), 'n']]);
+    for (const [reason, n] of Object.entries(f.removed)) row($('rules'), [[f.file], ['removed'], [words(reason)], [n.toLocaleString(), 'n']]);
+  }
+  for (const r of body.rules) if (r.rows) row($('rules'), [[r.file + '.csv'], [r.action], [words(r.rule)], [r.rows.toLocaleString(), 'n']]);
+});
+get('/bad-inputs').then(({ok, body}) => {
+  if (!ok) { $('badnote').textContent = 'Not run yet. Use: python run.py break --data FOLDER'; return; }
+  for (const b of body) row($('bad'), [[b.input], [words(b.response)], [b.passed ? 'Passed' : 'Failed', b.passed ? 'good' : 'bad']]);
+});
+</script></body></html>
