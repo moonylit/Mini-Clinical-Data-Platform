@@ -43,11 +43,13 @@ def main():
         p.add_argument("--out", default="output")
     p = commands.add_parser("ask")
     p.add_argument("--out", default="output")
-    for name in ("diagnosis", "drug", "lab", "gender"):
-        p.add_argument(f"--{name}")
+    for name in ("diagnosis", "drug", "lab", "without-diagnosis", "without-drug", "without-lab"):
+        p.add_argument(f"--{name}", action="append", default=[], help="repeat for several")
+    p.add_argument("--gender")
     p.add_argument("--above", type=float)
     p.add_argument("--below", type=float)
-    p.add_argument("--min-age", type=int)
+    for name in ("min-age", "max-age", "within-days"):
+        p.add_argument(f"--{name}", type=int)
     p.add_argument("--lab-after-drug", action="store_true")
     p = commands.add_parser("serve")
     p.add_argument("--out", default="output")
