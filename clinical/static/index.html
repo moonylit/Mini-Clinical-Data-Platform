@@ -19,13 +19,21 @@ p{margin:0 0 16px;max-width:68ch}.soft{color:var(--soft)}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
 label{font-size:.85rem;color:var(--soft);display:grid;gap:4px}
 input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
+form p{grid-column:1/-1;margin:0;font-size:.85rem}
 label.check{display:flex;align-items:center;gap:8px;grid-column:1/-1}label.check input{width:auto}
 button{font:inherit;font-weight:600;border:1px solid var(--accent);background:var(--accent);color:var(--on);border-radius:6px;padding:9px 16px;cursor:pointer}
 button.alt{background:none;color:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
-#log{list-style:none;padding:0;margin:0}
-#log li{border-top:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:20px}
+.steps{list-style:none;padding:0;margin:0;max-width:760px}
+.steps li{margin:0 0 14px}
+.steps div{display:flex;justify-content:space-between;gap:20px}
+.steps b{font-variant-numeric:tabular-nums}
+.steps i{display:block;height:10px;margin-top:4px;background:var(--accent);border-radius:0 4px 4px 0;min-width:2px}
+.log{list-style:none;padding:0;margin:16px 0 0}
+.log>li{border-top:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:6px 20px;flex-wrap:wrap}
+.log .steps{flex-basis:100%;margin-top:8px}
+.log button{padding:2px 10px;font-size:.85rem;margin-left:12px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:8px 14px 8px 0;border-top:1px solid var(--line);vertical-align:top}
@@ -39,25 +47,38 @@ th{font-size:.85rem;color:var(--soft);font-weight:500;border:0}
 <div class="answer"><b id="answer">…</b>
 <p>patients aged 18 or over when they started metformin, with type 2 diabetes, had an HbA1c above 5.7% on a later day.</p></div>
 
+<h2>How the patients narrow down</h2>
+<p class="soft">Each step keeps the patients who also pass one more filter. If a step's count could expose a few people, it gets no number of its own and is joined to the next step.</p>
+<ol class="steps" id="steps"></ol>
+
+<h2>Try to find one patient</h2>
+<p class="soft">An attacker asks four questions, each chosen to close in on a handful of metformin patients. The replies are live.</p>
+<button id="attack">Run the attack</button>
+<ul class="log" id="attacklog" aria-live="polite"></ul>
+
 <h2>Ask a question</h2>
-<p class="soft">You get a count, never a record. Counts under 10 are refused, and so are answers that would expose a few people when compared with an earlier one.</p>
+<p class="soft">You get a count, never a record. Separate several values with commas. Write lab limits after the code, like 4548-4&gt;5.7 or 4548-4&gt;5.7&lt;9.</p>
 <form id="form">
-<label>Diagnosis (SNOMED)<input name="diagnosis" placeholder="44054006"></label>
-<label>Drug (generic name)<input name="drug" placeholder="metformin"></label>
-<label>Lab test (LOINC)<input name="lab" placeholder="4548-4"></label>
-<label>Value above<input name="above" type="number" step="any"></label>
-<label>Value below<input name="below" type="number" step="any"></label>
+<label>Has diagnosis (SNOMED)<input name="diagnosis" placeholder="44054006"></label>
+<label>Took drug (generic name)<input name="drug" placeholder="metformin"></label>
+<label>Had lab result (LOINC)<input name="lab" placeholder="4548-4>5.7"></label>
+<label>Never had diagnosis<input name="without_diagnosis"></label>
+<label>Never took drug<input name="without_drug"></label>
+<label>Never had lab result<input name="without_lab"></label>
+<label>Youngest age at first dose<input name="min_age" type="number" min="0" max="90"></label>
+<label>Oldest age at first dose<input name="max_age" type="number" min="0" max="89"></label>
+<label>Lab within N days of it<input name="within_days" type="number" min="1"></label>
 <label>Gender<select name="gender"><option value="">Any</option><option>F</option><option>M</option></select></label>
-<label>Minimum age at first use<input name="min_age" type="number" min="0" max="90"></label>
-<label class="check"><input name="lab_after_drug" type="checkbox" value="true">Lab test must be on a later day than the first drug date</label>
+<label class="check"><input name="lab_after_drug" type="checkbox" value="true">Lab must be on a later day than the first dose</label>
+<p class="soft">With several drugs, the first one listed sets the first dose.</p>
 <div><button>Count patients</button></div>
 </form>
 <div class="row" aria-label="Examples">
-<button class="alt" data-q="diagnosis=44054006">Type 2 diabetes</button>
-<button class="alt" data-q="drug=simvastatin&gender=F">Women on simvastatin</button>
-<button class="alt" data-q="lab=4548-4&above=9.5">Attack: single someone out</button>
+<button class="alt" data-q="diagnosis=44054006&without_drug=metformin">Diabetes, never on metformin</button>
+<button class="alt" data-q="drug=simvastatin&min_age=40&max_age=59">Started simvastatin at 40 to 59</button>
+<button class="alt" data-q="drug=simvastatin&lab=2093-3>200&lab=8480-6>140&lab_after_drug=true">Two labs after simvastatin</button>
 </div>
-<ul id="log" aria-live="polite"></ul>
+<ul class="log" id="log" aria-live="polite"></ul>
 
 <h2>What cleaning did</h2>
 <p class="soft" id="leak"></p>
@@ -76,17 +97,55 @@ function row(body, cells) {
   const tr = body.insertRow();
   for (const [text, cls] of cells) { const td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; }
 }
-async function ask(query) {
-  const {ok, body} = await get('/count?' + query);
-  const li = document.createElement('li'), q = document.createElement('span'), a = document.createElement('span');
-  q.textContent = [...new URLSearchParams(query)].map(([k, v]) => words(k) + ': ' + v).join(', ') || 'no filters';
-  if (ok && body.status === 'ok') { a.textContent = body.count.toLocaleString() + ' patients'; a.className = 'good'; }
-  else { a.textContent = ok ? 'Refused. ' + body.reason : 'Not valid: ' + body.detail.map(d => d.msg.replace('Value error, ', '')).join('; '); a.className = 'bad'; }
-  li.append(q, a); $('log').prepend(li);
+function el(tag, text, cls) { const e = document.createElement(tag); e.textContent = text ?? ''; if (cls) e.className = cls; return e; }
+function showSteps(list, steps) {
+  list.replaceChildren(...steps.map(s => {
+    const li = el('li'), line = el('div'), bar = el('i');
+    line.append(el('span', s.filter), el('b', s.count.toLocaleString()));
+    bar.style.width = 100 * s.count / steps[0].count + '%';
+    li.append(line, bar);
+    return li;
+  }));
 }
-$('form').onsubmit = e => { e.preventDefault(); ask(new URLSearchParams([...new FormData(e.target)].filter(([, v]) => v !== '')).toString()); };
-document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => ask(b.dataset.q));
-get('/research-question').then(({body}) => $('answer').textContent = body.count ?? 'Refused');
+// Asks the API and returns one line for the log: the question and its reply.
+async function ask(query, words) {
+  const {ok, body} = await get('/count?' + query), li = el('li');
+  li.append(el('span', words || [...new URLSearchParams(query)].map(([k, v]) => k.replaceAll('_', ' ') + ': ' + v).join(', ') || 'no filters'));
+  if (ok && body.status === 'ok') {
+    const reply = el('span', body.count.toLocaleString() + ' patients', 'good'), more = el('button', 'Show steps', 'alt');
+    more.onclick = async () => {
+      const {body} = await get('/steps?' + query), list = el('ol', '', 'steps');
+      if (body.steps) showSteps(list, body.steps); else list.append(el('li', 'Refused. ' + body.reason));
+      more.remove(); li.append(list);
+    };
+    if (!words) reply.append(more);
+    li.append(reply);
+  } else {
+    li.append(el('span', ok ? 'Refused. ' + body.reason : 'Not valid: ' + body.detail.map(d => d.msg.replace('Value error, ', '')).join('; '), 'bad'));
+  }
+  return li;
+}
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const query = new URLSearchParams();
+  for (const [name, text] of new FormData(e.target)) for (const v of text.split(',')) if (v.trim()) query.append(name, v.trim());
+  $('log').prepend(await ask(query.toString()));
+};
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = async () => $('log').prepend(await ask(b.dataset.q)));
+const ATTACK = [
+  ['lab=4548-4>9.5', 'Who has an extremely high HbA1c?'],
+  ['drug=metformin', 'How many took metformin?'],
+  ['drug=metformin&lab=4548-4', 'How many of those ever had an HbA1c test? Subtracting would give the rest.'],
+  ['drug=metformin&without_lab=4548-4', 'Then ask directly: who took metformin and never had the test?'],
+];
+$('attack').onclick = async () => {
+  $('attacklog').replaceChildren();
+  for (const [query, words] of ATTACK) $('attacklog').append(await ask(query, words));
+};
+get('/research-question').then(({body}) => {
+  $('answer').textContent = body.count ?? 'Refused';
+  if (body.steps) showSteps($('steps'), body.steps);
+});
 get('/quality-report').then(({body}) => {
   $('leak').textContent = 'Every row read is either kept or logged with a reason. Leak check ' + body.leak_check + '.';
   for (const f of body.files) {

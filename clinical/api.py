@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from .pipeline import DATASET, open_clean
-from .query import RESEARCH_QUESTION, Ledger, Question, answer
+from .query import RESEARCH_QUESTION, Ledger, Question, answer, answer_in_steps
 
 PAGE = Path(__file__).parent / "static" / "index.html"
 
@@ -19,7 +19,7 @@ def create_app(out):
     con = open_clean(out)
     everyone = frozenset(p for (p,) in con.execute("SELECT patient_id FROM patients").fetchall())
     ledger = Ledger(everyone)
-    research = answer(con, RESEARCH_QUESTION, ledger)   # published, so the ledger must know it
+    research = answer_in_steps(con, RESEARCH_QUESTION, ledger)   # published, so the ledger must know it
 
     app = FastAPI(title="Mini Clinical Data Platform")
 
@@ -32,9 +32,14 @@ def create_app(out):
         """How many patients match every filter? Counts under 10 are refused."""
         return answer(con.cursor(), question, ledger)
 
+    @app.get("/steps")
+    def steps(question: Annotated[Question, Query()]):
+        """The same count, plus how each filter narrows it down."""
+        return answer_in_steps(con.cursor(), question, ledger)
+
     @app.get("/research-question")
     def research_question():
-        return {"question": RESEARCH_QUESTION.model_dump(exclude_none=True), **research}
+        return {"question": RESEARCH_QUESTION.model_dump(exclude_defaults=True), **research}
 
     def saved(name):
         if not (out / name).exists():

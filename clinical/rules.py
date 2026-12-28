@@ -48,6 +48,14 @@ LIMITS = {
     "8867-4": (0, 400), "9279-1": (0, 150), "2708-6": (0, 100),
 }
 
+# Plain words for the codes people ask about most. Other codes are shown as they are.
+COMMON_NAMES = {
+    "44054006": "type 2 diabetes", "15777000": "prediabetes",
+    "59621000": "hypertension", "4548-4": "HbA1c",
+    "2339-0": "glucose", "2093-3": "total cholesterol", "39156-5": "body mass index",
+    "8480-6": "systolic blood pressure", "8462-4": "diastolic blood pressure",
+}
+
 # Products whose source name does not give the ingredients.
 BRANDS = {
     "camila": "norethindrone", "errin": "norethindrone", "jolivette": "norethindrone",

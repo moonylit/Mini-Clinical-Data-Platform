@@ -116,6 +116,8 @@ def query_attacks(con):
         reply = answer(con, Question(lab=HBA1C, above=pair[1]), ledger)
         results.append(("Two allowed queries whose difference is a few patients",
                         "second one refused: too close to the first", reply))
+        reply = answer(con, Question(lab=f"{HBA1C}>{pair[0]}", without_lab=f"{HBA1C}>{pair[1]}"))
+        results.append(("The same few patients, asked for with 'without'", "refused: count under 10", reply))
     reply = answer(con, Question(drug="x' OR '1'='1"))
     results.append(("SQL typed into the drug field", "refused: treated as text, matches nobody", reply))
     return [{"input": i, "response": r, "passed": reply["status"] == "refused"} for i, r, reply in results]
