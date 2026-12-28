@@ -5,11 +5,12 @@ from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from .pipeline import DATASET, open_clean
 from .query import RESEARCH_QUESTION, Ledger, Question, answer, answer_in_steps
 
-PAGE = Path(__file__).parent / "static" / "index.html"
+STATIC = Path(__file__).parent / "static"
 
 
 def create_app(out):
@@ -22,10 +23,11 @@ def create_app(out):
     research = answer_in_steps(con, RESEARCH_QUESTION, ledger)   # published, so the ledger must know it
 
     app = FastAPI(title="Mini Clinical Data Platform")
+    app.mount("/static", StaticFiles(directory=STATIC))
 
     @app.get("/", include_in_schema=False)
     def page():
-        return FileResponse(PAGE)
+        return FileResponse(STATIC / "index.html")
 
     @app.get("/count")
     def count(question: Annotated[Question, Query()]):

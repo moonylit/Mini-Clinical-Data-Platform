@@ -26,6 +26,11 @@ def test_counts(client):
     assert client.get("/research-question").json()["count"] == 12
 
 
+def test_page_and_its_files_load(client):
+    for path in ("/", "/static/style.css", "/static/dots.js", "/static/page.js"):
+        assert client.get(path).status_code == 200
+
+
 def test_small_and_zero_counts_look_the_same(client):
     small = ask(client, drug="metformin", gender="M")
     assert small["status"] == "refused"

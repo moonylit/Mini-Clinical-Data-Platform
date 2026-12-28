@@ -1,0 +1,83 @@
+:root{--bg:#f4f6fc;--ink:#0c1236;--soft:#525c86;--line:#d5dcef;--panel:#fff;--blue:#2340ff;--on-blue:#fff;--good:#0a6b47;--bad:#b3261e;
+  --night:#0a1036;--night-ink:#eef1ff;--night-soft:#aeb8e6;--amber:#ffb01f}
+@media(prefers-color-scheme:dark){:root{--bg:#10162f;--ink:#eef1ff;--soft:#a9b3dc;--line:#2c3563;--panel:#171e3e;--blue:#8fa0ff;--on-blue:#0a1036;--good:#5fd6a4;--bad:#ff9a8c}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Inter,sans-serif}
+h1{font-size:clamp(2rem,3.6vw,3.3rem);line-height:1.08;letter-spacing:-.025em;margin:0 0 20px;font-weight:750;text-wrap:balance}
+h2{font-size:1.5rem;line-height:1.2;letter-spacing:-.012em;margin:0 0 10px;font-weight:700}
+p{margin:0 0 18px;max-width:60ch;color:var(--soft)}
+.small{font-size:.9rem}
+b,#answer{font-variant-numeric:tabular-nums}
+
+/* The dots stay in view while the questions scroll past them. */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.field{position:sticky;top:0;height:100vh;margin:0;background:var(--night);color:var(--night-soft);overflow:hidden}
+.field canvas{position:absolute;inset:0;width:100%;height:100%}
+.field figcaption{position:absolute;left:0;right:0;bottom:0;padding:16px 28px 20px;background:var(--night);font-size:1rem;min-height:62px}
+.bar{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:var(--night-ink);color:var(--night);
+  font-size:clamp(1.8rem,4vw,3.4rem);font-weight:750;letter-spacing:-.02em;line-height:1;padding:.32em .7em .38em;border-radius:6px}
+main{padding:0 clamp(24px,5vw,76px)}
+main header{padding:28px 0 0;font-weight:650}
+main section{padding:clamp(48px,9vh,96px) 0;border-bottom:1px solid var(--line)}
+main section:last-child{border:0}
+#answer-part h2{font-size:1.1rem;margin-top:34px}
+
+.steps{list-style:none;margin:0 0 14px;padding:0}
+.steps button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 20px;width:100%;padding:9px 12px 11px;margin-left:-12px;border-radius:8px}
+.steps button:hover{background:var(--panel)}
+.steps button.on{background:var(--panel);box-shadow:0 0 0 1px var(--line)}
+.steps b{font-size:1.15rem}
+.steps i{grid-column:1/-1;height:6px;border-radius:0 3px 3px 0;background:var(--blue);min-width:3px}
+
+button{font:inherit;font-weight:650;border:1px solid var(--blue);background:var(--blue);color:var(--on-blue);border-radius:8px;padding:11px 20px;cursor:pointer}
+button.plain{background:none;color:var(--blue);padding:7px 14px;font-size:.95rem;text-align:left}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible,.steps button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.examples{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+
+.talk{list-style:none;margin:22px 0 0;padding:0}
+.talk>li{padding:14px 0;border-top:1px solid var(--line)}
+.talk .q{display:block}
+.talk .a{display:flex;align-items:center;gap:12px;margin-top:4px;font-weight:650;color:var(--bad)}
+.talk .a.ok{color:var(--good)}
+.talk .a svg{flex:none}
+.talk .steps{margin:12px 0 0 12px}
+.arrive{animation:arrive .45s ease-out}
+@keyframes arrive{from{opacity:0;transform:translateY(10px)}}
+
+form{display:grid;gap:20px}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;align-items:end}
+legend{font-weight:650;padding:0;margin-bottom:6px}
+label{font-size:.86rem;color:var(--soft);display:grid;gap:4px}
+label.check{display:flex;align-items:center;gap:8px;font-size:.95rem;color:var(--ink);grid-column:1/-1}
+label.check:has([type=radio]){grid-column:auto}
+input:not([type=checkbox],[type=radio]){font:inherit;font-size:1rem;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:9px 11px;width:100%}
+input::placeholder{color:var(--soft);opacity:.7}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(--blue);margin:0}
+form p{margin:0}form>button{justify-self:start}
+
+.proof{max-width:1180px;margin:0 auto;padding:0 clamp(24px,5vw,40px)}
+.proof section{padding:72px 0;border-top:1px solid var(--line)}
+.stage{border-bottom:1px solid var(--line)}
+.proof section:first-child{border:0}
+.big{font-size:1.3rem;line-height:1.4;max-width:44ch}.big b{color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:620px;margin-top:20px}
+th,td{text-align:left;padding:10px 18px 10px 0;border-top:1px solid var(--line)}
+th{font-size:.9rem;color:var(--soft);font-weight:500;border:0}
+td:nth-child(3){font-weight:600}
+.n{text-align:right;padding-right:0;font-variant-numeric:tabular-nums}
+.bad{list-style:none;margin:24px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 48px}
+.bad li{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:22px 1fr;gap:0 12px;align-items:start}
+.bad svg{margin-top:4px;color:var(--good)}.bad .failed svg{color:var(--bad)}
+.bad span{color:var(--soft);font-size:.95rem;grid-column:2}
+
+@media(max-width:860px){
+  .stage{grid-template-columns:minmax(0,1fr)}
+  .field{height:38vh;min-height:250px;z-index:1}
+  .field figcaption{padding:8px 20px 12px;font-size:.88rem;min-height:64px}
+  fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}
+  main section{padding:44px 0}.proof section{padding:52px 0}
+}
+@media(prefers-reduced-motion:reduce){.arrive{animation:none}}
