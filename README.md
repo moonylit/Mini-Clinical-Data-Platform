@@ -68,7 +68,8 @@ The server takes the same filters at `GET /count`, for example `/count?drug=simv
 | `clinical/query.py` | The question format, the SQL, the refusals |
 | `clinical/pipeline.py` | Runs the steps, publishes only if all checks pass |
 | `clinical/breaktest.py` | The bad inputs |
-| `clinical/api.py`, `clinical/static/index.html` | Web API and page |
+| `clinical/api.py` | Web API |
+| `clinical/static/` | The page. `dots.js` draws one dot per patient, `page.js` asks the API |
 | `.github/workflows/tests.yml` | Runs the tests on a clean machine on every push |
 
 The secret key is created at `.secret/pseudonym.key` on the first run. Keep it to get the same made-up IDs next time. Never share it or commit it.
