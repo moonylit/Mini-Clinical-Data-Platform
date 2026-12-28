@@ -191,3 +191,27 @@ def answer_in_steps(con, q: Question, ledger: Ledger):
             steps.append({"filter": ", and ".join(words), "count": reply["count"]})
             words = []
     return {**final, "steps": steps}
+
+
+def options(con):
+    """The diagnoses, drugs and lab tests a person can pick by name.
+    One that fewer than 10 patients have is left out: being on the list would be a hint."""
+    def rows(sql):
+        return con.execute(sql.replace("ENOUGH", f"count(DISTINCT patient_id) >= {MIN_COUNT}")).fetchall()
+
+    def name(code, text):
+        text = re.sub(r"\s*(\[[^]]*\]|\((disorder|finding|situation)\))", "", text)
+        text = COMMON_NAMES.get(code, text)
+        return text[0].upper() + text[1:]
+
+    diagnoses = rows("SELECT code, min(name) FROM conditions GROUP BY code HAVING ENOUGH")
+    drugs = rows("""SELECT drug FROM (SELECT patient_id, unnest(string_split(generic_name, ' / ')) AS drug
+                    FROM medications) GROUP BY drug HAVING ENOUGH""")
+    labs = rows("""SELECT code, min(name), min(unit) FROM observations WHERE value IS NOT NULL
+                   GROUP BY code HAVING ENOUGH""")
+    by_name = lambda o: o["name"].lower()
+    return {
+        "diagnosis": sorted(({"code": c, "name": name(c, n)} for c, n in diagnoses), key=by_name),
+        "drug": sorted(({"code": d, "name": d} for (d,) in drugs), key=by_name),
+        "lab": sorted(({"code": c, "name": name(c, n), "unit": u} for c, n, u in labs), key=by_name),
+    }

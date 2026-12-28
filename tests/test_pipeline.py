@@ -163,3 +163,18 @@ def test_nothing_is_published_when_a_leak_is_found(hospital):
     with pytest.raises(PrivacyError):
         hospital.run()
     assert list(hospital.out.iterdir()) == []
+
+
+def test_the_example_record_on_the_page(hospital):
+    hospital.patient("asha", birth="1971-03-14")
+    hospital.drug("asha", start="2020-03-02T09:14:00Z")
+    for _ in range(2):
+        hospital.hba1c("asha", value="57", unit="mmol/mol", date="2020-06-10T08:30:00Z")
+    hospital.rows["observations"].append(["2020-06-10T08:30:00Z", "asha", "e1", "10834-0", "Globulin", "2.7", "g/L", "numeric"])
+    hospital.run()
+    assert hospital.removed("observations") == {"repeated_row": 1}
+    asha = "patient_id = (SELECT patient_id FROM observations WHERE code = '10834-0')"
+    assert hospital.sql(f"SELECT generic_name, age FROM medications WHERE {asha}") == [("metformin", 48)]
+    assert hospital.sql(f"SELECT value, unit FROM observations WHERE {asha} ORDER BY code") == [(2.7, "g/dL"), (7.4, "%")]
+    gap = f"SELECT DISTINCT o.date - m.start_date FROM observations o JOIN medications m USING (patient_id) WHERE {asha}"
+    assert hospital.sql(gap) == [(100,)]

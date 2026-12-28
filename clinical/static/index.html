@@ -4,158 +4,116 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mini Clinical Data Platform</title>
-<style>
-:root{--bg:#f5f7f6;--card:#fff;--ink:#14231f;--soft:#5a6b66;--line:#d9e1de;--accent:#0b6b58;--on:#fff;--bad:#a3341f;--good:#0b6b58}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1614;--card:#182220;--ink:#e6eeeb;--soft:#9bada7;--line:#2b3a36;--accent:#5fcab0;--on:#0f1614;--bad:#ff9d87;--good:#5fcab0}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:1000px;margin:0 auto;padding:40px 20px 64px}
-h1{font-size:1.1rem;margin:0 0 32px;font-weight:600}
-h2{font-size:1.3rem;margin:48px 0 4px}
-p{margin:0 0 16px;max-width:68ch}.soft{color:var(--soft)}
-.answer{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
-.answer b{font-size:6rem;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
-.answer p{flex:1 1 320px;font-size:1.15rem;margin:0}
-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
-label{font-size:.85rem;color:var(--soft);display:grid;gap:4px}
-input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
-form p{grid-column:1/-1;margin:0;font-size:.85rem}
-label.check{display:flex;align-items:center;gap:8px;grid-column:1/-1}label.check input{width:auto}
-button{font:inherit;font-weight:600;border:1px solid var(--accent);background:var(--accent);color:var(--on);border-radius:6px;padding:9px 16px;cursor:pointer}
-button.alt{background:none;color:var(--accent)}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
-.steps{list-style:none;padding:0;margin:0;max-width:760px}
-.steps li{margin:0 0 14px}
-.steps div{display:flex;justify-content:space-between;gap:20px}
-.steps b{font-variant-numeric:tabular-nums}
-.steps i{display:block;height:10px;margin-top:4px;background:var(--accent);border-radius:0 4px 4px 0;min-width:2px}
-.log{list-style:none;padding:0;margin:16px 0 0}
-.log>li{border-top:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:6px 20px;flex-wrap:wrap}
-.log .steps{flex-basis:100%;margin-top:8px}
-.log button{padding:2px 10px;font-size:.85rem;margin-left:12px}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%}
-th,td{text-align:left;padding:8px 14px 8px 0;border-top:1px solid var(--line);vertical-align:top}
-th{font-size:.85rem;color:var(--soft);font-weight:500;border:0}
-.n{text-align:right;font-variant-numeric:tabular-nums}
-.good{color:var(--good);font-weight:600}.bad{color:var(--bad);font-weight:600}
-</style>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><rect width='4' height='8' fill='%2300a86b'/><rect x='4' width='4' height='8' fill='%23ffd6e0'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
 </head>
-<body><main>
-<h1>Mini Clinical Data Platform</h1>
-<div class="answer"><b id="answer">…</b>
-<p>patients aged 18 or over when they started metformin, with type 2 diabetes, had an HbA1c above 5.7% on a later day.</p></div>
+<body>
+<header class="hero">
+  <div class="pitch">
+    <nav>
+      <strong>Mini Clinical Data Platform</strong>
+      <a href="#how">How it works</a><a href="#ask">Ask</a><a href="#attack-part">Attack it</a><a href="#checks">Checks</a>
+    </nav>
+    <div>
+      <h1><span>Ask hospital records a question.</span> <span>Get a number, never a person.</span></h1>
+      <p>This platform takes four messy hospital files, cleans them, hides who every patient is, and then answers medical questions with safe totals.</p>
+      <div class="actions"><a class="button" href="#ask">Ask a question</a><a class="button line" href="#attack-part">Try to expose a patient</a></div>
+    </div>
+  </div>
+  <div class="result">
+    <div class="asked">
+      <h2>The research question</h2>
+      <p id="question">How many patients aged 18 or over when they started metformin, with type 2 diabetes, had at least one HbA1c above 5.7% after their first metformin date?</p>
+    </div>
+    <figure class="field">
+      <canvas id="dots" role="img" aria-label="The answer, drawn with one dot for each patient"></canvas>
+      <div class="refused" id="hero-refused" hidden>Refused</div>
+    </figure>
+    <p class="caption" id="caption" aria-live="polite">One dot is one synthetic patient.</p>
+    <ol class="funnel" id="steps"></ol>
+  </div>
+</header>
 
-<h2>How the patients narrow down</h2>
-<p class="soft">Each step keeps the patients who also pass one more filter. If a step's count could expose a few people, it gets no number of its own and is joined to the next step.</p>
-<ol class="steps" id="steps"></ol>
+<section id="how" class="band">
+  <h2>What happens to one patient's record</h2>
+  <p class="lead">Follow a made-up patient, Asha, from the raw files to the final number.</p>
+  <div class="story">
+    <ol class="stages" id="stages"></ol>
+    <div class="record" id="record" aria-live="off">
+      <div class="tab" id="record-tab"></div>
+      <p id="stage-text"></p>
+      <dl id="record-rows"></dl>
+      <div class="total" id="record-total" hidden><b>+1</b><span>Asha is now one more in a total. The page and its API give out nothing else.</span></div>
+    </div>
+  </div>
+</section>
 
-<h2>Try to find one patient</h2>
-<p class="soft">An attacker asks four questions, each chosen to close in on a handful of metformin patients. The replies are live.</p>
-<button id="attack">Run the attack</button>
-<ul class="log" id="attacklog" aria-live="polite"></ul>
+<section id="ask" class="ask">
+  <form id="form">
+    <h2>Ask your own question</h2>
+    <div class="sentence">
+      <span>How many patients have</span><select name="diagnosis" id="q-diagnosis" aria-label="Diagnosis"></select>
+      <span>and took</span><select name="drug" id="q-drug" aria-label="Drug"></select>
+      <span>and had</span><select name="lab" id="q-lab" aria-label="Lab test"></select>
+      <span class="limit"><select id="q-side" aria-label="Above or below"><option value=">">above</option><option value="<">below</option></select>
+      <input id="q-limit" type="number" step="any" aria-label="Limit" placeholder="any value"><span id="q-unit"></span></span>
+      <select id="q-when" aria-label="When the test was"><option value="">at any time</option><option value="after">after the first dose</option><option value="365">within a year of the first dose</option><option value="730">within two years of the first dose</option></select>
+    </div>
+    <details>
+      <summary>More filters</summary>
+      <div class="more">
+        <label>Also have<select name="diagnosis" id="q-diagnosis2"></select></label>
+        <label>Never had<select name="without_diagnosis" id="q-no-diagnosis"></select></label>
+        <label>Never took<select name="without_drug" id="q-no-drug"></select></label>
+        <label>Never tested for<select name="without_lab" id="q-no-lab"></select></label>
+        <label>Youngest age at first dose<input name="min_age" id="q-min" type="number" min="0" max="90"></label>
+        <label>Oldest age at first dose<input name="max_age" id="q-max" type="number" min="0" max="89"></label>
+        <label>Gender<select name="gender" id="q-gender"><option value="">Any</option><option>F</option><option>M</option></select></label>
+      </div>
+    </details>
+    <button class="button">Count patients</button>
+    <div class="examples"><span>Or try</span><div id="examples"></div></div>
+  </form>
+  <div class="reply"><div class="stay" id="reply">
+    <figure class="field">
+      <canvas id="ask-dots" role="img" aria-label="Your answer, drawn with one dot for each patient"></canvas>
+      <div class="refused" id="ask-refused" hidden>Refused</div>
+    </figure>
+    <p class="caption" id="ask-caption" aria-live="polite">Your answer will appear here.</p>
+    <ol class="funnel" id="ask-steps"></ol>
+  </div></div>
+</section>
 
-<h2>Ask a question</h2>
-<p class="soft">You get a count, never a record. Separate several values with commas. Write lab limits after the code, like 4548-4&gt;5.7 or 4548-4&gt;5.7&lt;9.</p>
-<form id="form">
-<label>Has diagnosis (SNOMED)<input name="diagnosis" placeholder="44054006"></label>
-<label>Took drug (generic name)<input name="drug" placeholder="metformin"></label>
-<label>Had lab result (LOINC)<input name="lab" placeholder="4548-4>5.7"></label>
-<label>Never had diagnosis<input name="without_diagnosis"></label>
-<label>Never took drug<input name="without_drug"></label>
-<label>Never had lab result<input name="without_lab"></label>
-<label>Youngest age at first dose<input name="min_age" type="number" min="0" max="90"></label>
-<label>Oldest age at first dose<input name="max_age" type="number" min="0" max="89"></label>
-<label>Lab within N days of it<input name="within_days" type="number" min="1"></label>
-<label>Gender<select name="gender"><option value="">Any</option><option>F</option><option>M</option></select></label>
-<label class="check"><input name="lab_after_drug" type="checkbox" value="true">Lab must be on a later day than the first dose</label>
-<p class="soft">With several drugs, the first one listed sets the first dose.</p>
-<div><button>Count patients</button></div>
-</form>
-<div class="row" aria-label="Examples">
-<button class="alt" data-q="diagnosis=44054006&without_drug=metformin">Diabetes, never on metformin</button>
-<button class="alt" data-q="drug=simvastatin&min_age=40&max_age=59">Started simvastatin at 40 to 59</button>
-<button class="alt" data-q="drug=simvastatin&lab=2093-3>200&lab=8480-6>140&lab_after_drug=true">Two labs after simvastatin</button>
-</div>
-<ul class="log" id="log" aria-live="polite"></ul>
+<section id="attack-part" class="band dark">
+  <h2>Now try to expose a patient</h2>
+  <p class="lead">A few metformin patients never had an HbA1c test. An attacker wants to find them. They never ask for a name. They only ask for totals, and subtract.</p>
+  <button class="button" id="attack">Run the attack</button>
+  <ol class="attack" id="attacklog"><li class="head"><span>They ask</span><span>What they hope to learn</span><span>The platform replies</span></li></ol>
+  <div class="sum" id="sum">
+    <div><b>215</b><span>took metformin</span></div><i>−</i>
+    <div><b id="sum-hidden">?</b><span>of them had the test</span></div><i>=</i>
+    <div><b>A few people</b><span>exposed, without asking for one name</span></div>
+  </div>
+  <p class="lead" id="verdict" aria-live="polite">The platform remembers every total it has given. It refuses a new one if subtracting would leave fewer than 10 people.</p>
+</section>
 
-<h2>What cleaning did</h2>
-<p class="soft" id="leak"></p>
-<div class="scroll"><table><thead><tr><th>File<th class="n">Read<th class="n">Kept<th class="n">Removed</tr></thead><tbody id="files"></tbody></table></div>
-<div class="scroll" style="margin-top:24px"><table><thead><tr><th>File<th>What happened<th>Rule<th class="n">Rows</tr></thead><tbody id="rules"></tbody></table></div>
+<section class="band" id="checks">
+  <h2><span id="read">…</span> rows went in. <span id="removed">…</span> were removed.</h2>
+  <p class="lead">Every other row was kept. Each change below is counted, and each removed row is logged with a reason. <span id="leak"></span></p>
+  <ul class="fixes" id="rules"></ul>
+</section>
 
-<h2>Bad inputs</h2>
-<p class="soft" id="badnote">Each one was added to a sample of the data, and the pipeline was run again.</p>
-<div class="scroll"><table><thead><tr><th>Bad input<th>Response<th>Result</tr></thead><tbody id="bad"></tbody></table></div>
-</main>
-<script>
-const $ = id => document.getElementById(id);
-const words = s => s.replaceAll('_', ' ');
-const get = async url => { const r = await fetch(url); return {ok: r.ok, body: await r.json()}; };
-function row(body, cells) {
-  const tr = body.insertRow();
-  for (const [text, cls] of cells) { const td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; }
-}
-function el(tag, text, cls) { const e = document.createElement(tag); e.textContent = text ?? ''; if (cls) e.className = cls; return e; }
-function showSteps(list, steps) {
-  list.replaceChildren(...steps.map(s => {
-    const li = el('li'), line = el('div'), bar = el('i');
-    line.append(el('span', s.filter), el('b', s.count.toLocaleString()));
-    bar.style.width = 100 * s.count / steps[0].count + '%';
-    li.append(line, bar);
-    return li;
-  }));
-}
-// Asks the API and returns one line for the log: the question and its reply.
-async function ask(query, words) {
-  const {ok, body} = await get('/count?' + query), li = el('li');
-  li.append(el('span', words || [...new URLSearchParams(query)].map(([k, v]) => k.replaceAll('_', ' ') + ': ' + v).join(', ') || 'no filters'));
-  if (ok && body.status === 'ok') {
-    const reply = el('span', body.count.toLocaleString() + ' patients', 'good'), more = el('button', 'Show steps', 'alt');
-    more.onclick = async () => {
-      const {body} = await get('/steps?' + query), list = el('ol', '', 'steps');
-      if (body.steps) showSteps(list, body.steps); else list.append(el('li', 'Refused. ' + body.reason));
-      more.remove(); li.append(list);
-    };
-    if (!words) reply.append(more);
-    li.append(reply);
-  } else {
-    li.append(el('span', ok ? 'Refused. ' + body.reason : 'Not valid: ' + body.detail.map(d => d.msg.replace('Value error, ', '')).join('; '), 'bad'));
-  }
-  return li;
-}
-$('form').onsubmit = async e => {
-  e.preventDefault();
-  const query = new URLSearchParams();
-  for (const [name, text] of new FormData(e.target)) for (const v of text.split(',')) if (v.trim()) query.append(name, v.trim());
-  $('log').prepend(await ask(query.toString()));
-};
-document.querySelectorAll('[data-q]').forEach(b => b.onclick = async () => $('log').prepend(await ask(b.dataset.q)));
-const ATTACK = [
-  ['lab=4548-4>9.5', 'Who has an extremely high HbA1c?'],
-  ['drug=metformin', 'How many took metformin?'],
-  ['drug=metformin&lab=4548-4', 'How many of those ever had an HbA1c test? Subtracting would give the rest.'],
-  ['drug=metformin&without_lab=4548-4', 'Then ask directly: who took metformin and never had the test?'],
-];
-$('attack').onclick = async () => {
-  $('attacklog').replaceChildren();
-  for (const [query, words] of ATTACK) $('attacklog').append(await ask(query, words));
-};
-get('/research-question').then(({body}) => {
-  $('answer').textContent = body.count ?? 'Refused';
-  if (body.steps) showSteps($('steps'), body.steps);
-});
-get('/quality-report').then(({body}) => {
-  $('leak').textContent = 'Every row read is either kept or logged with a reason. Leak check ' + body.leak_check + '.';
-  for (const f of body.files) {
-    row($('files'), [[f.file], [f.read.toLocaleString(), 'n'], [f.kept.toLocaleString(), 'n'], [(f.read - f.kept).toLocaleString(), 'n']]);
-    for (const [reason, n] of Object.entries(f.removed)) row($('rules'), [[f.file], ['removed'], [words(reason)], [n.toLocaleString(), 'n']]);
-  }
-  for (const r of body.rules) if (r.rows) row($('rules'), [[r.file + '.csv'], [r.action], [words(r.rule)], [r.rows.toLocaleString(), 'n']]);
-});
-get('/bad-inputs').then(({ok, body}) => {
-  if (!ok) { $('badnote').textContent = 'Not run yet. Use: python run.py break --data FOLDER'; return; }
-  for (const b of body) row($('bad'), [[b.input], [words(b.response)], [b.passed ? 'Passed' : 'Failed', b.passed ? 'good' : 'bad']]);
-});
-</script></body></html>
+<section class="band green">
+  <h2 id="badnote">We tried to break it</h2>
+  <p class="lead" id="badlead">Each bad row was added to a sample of the data, and the whole pipeline was run again.</p>
+  <ul class="bad" id="bad"></ul>
+</section>
+
+<footer class="band dark">
+  <p>All patients are synthetic. Data: Coherent Data Set, MITRE, CC BY 4.0.</p>
+  <a href="/docs">API docs</a>
+</footer>
+<script src="/static/dots.js"></script>
+<script src="/static/page.js"></script>
+</body>
+</html>
