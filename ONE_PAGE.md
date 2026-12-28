@@ -36,4 +36,4 @@ Load as text → clean → make private → check for leaks → publish. Raw ide
   - The first upload failed on a clean install because a package was not listed. GitHub now tests every push on a clean machine.
   - Drug names came out as "albuterol / actuat metered dose inhaler". The name parser was fixed.
   - Globulin truly measured in g/L was rejected instead of converted.
-- **What we changed or rejected:** _[Write this yourself: what you checked, changed or refused.]_
+- **What we changed or rejected:** The first version was not enough for us, so we asked for wider questions, a page that shows how patients narrow down to 66, and automatic tests on GitHub. In testing, a stricter overlap rule was rejected because it answered only 3 of 10 ordinary questions, and the plain step-by-step list was changed because it would have exposed a drop of under 10 patients. The assistant ran these checks; we did not review every line by hand.
