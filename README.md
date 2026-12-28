@@ -4,6 +4,8 @@
 
 <p align="center"><b>Four messy hospital files go in. Safe totals come out. Questions that would expose a person are refused.</b></p>
 
+<p align="center">Built for the <b>Dumroo Hackathon</b>, Problem Statement 3.</p>
+
 <p align="center">
   <a href="https://github.com/moonylit/clinical-data-platform/actions/workflows/tests.yml"><img src="https://github.com/moonylit/clinical-data-platform/actions/workflows/tests.yml/badge.svg?branch=main" alt="Test status"></a>
 </p>
