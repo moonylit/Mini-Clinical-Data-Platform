@@ -1,6 +1,7 @@
 // Draws one dot per patient. To show a count, exactly that many dots leave the
-// crowd and form the number. It only ever knows counts, so the dots that light
-// up are picked at random and say nothing about real people.
+// crowd, form the number and stay there. They scatter only under the pointer.
+// The page only ever knows counts, so the dots that form a number are picked at
+// random and say nothing about real people.
 
 // The digits as single strokes in a 60 x 100 box.
 const DIGITS = {
@@ -50,12 +51,15 @@ class DotField {
     this.canvas = canvas;
     this.dots = [];
     this.count = null;
+    this.pointer = null;
     this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    canvas.onpointermove = canvas.onpointerdown = e => { this.pointer = [e.offsetX, e.offsetY]; this.run(); };
+    canvas.onpointerleave = canvas.onpointercancel = () => { this.pointer = null; this.run(); };
     new ResizeObserver(() => this.layout()).observe(canvas);
   }
 
   fill(total) {
-    this.dots = Array.from({length: total}, () => ({x: 0, y: 0, glow: 0}));
+    this.dots = Array.from({length: total}, () => ({x: 0, y: 0, size: 0, speed: 4 + Math.random() * 5}));
     this.order = [...this.dots.keys()];
     for (let i = total - 1; i > 0; i--) {       // shuffle
       const j = Math.floor(Math.random() * (i + 1));
@@ -69,14 +73,13 @@ class DotField {
     this.canvas.width = w * ratio;
     this.canvas.height = h * ratio;
     this.w = w;
-    this.h = h - (this.canvas.parentElement.querySelector('figcaption')?.offsetHeight || 0);
+    this.h = h;
     if (!this.dots.length || !w) return;
-    this.gap = Math.sqrt((w * this.h) / this.dots.length);
-    const columns = Math.ceil(w / this.gap);
-    const rowGap = this.h / Math.ceil(this.dots.length / columns);
+    this.gap = Math.sqrt((w * h) / this.dots.length);
+    const columns = Math.ceil(w / this.gap), rows = Math.ceil(this.dots.length / columns);
     this.dots.forEach((d, i) => {
       d.homeX = (i % columns + .5) * (w / columns);
-      d.homeY = (Math.floor(i / columns) + .5) * rowGap;
+      d.homeY = (Math.floor(i / columns) + .5) * (h / rows);
     });
     this.show(this.count, true);
   }
@@ -84,47 +87,68 @@ class DotField {
   // count = null sends every dot back to the crowd.
   show(count, now = false) {
     this.count = count;
+    if (!this.dots.length) return;
     const shape = count ? numberPoints(count) : {points: [], width: 1, spacing: 1};
-    const scale = Math.min(this.w * .8 / shape.width, this.h * .56 / 100);
+    const scale = Math.min(this.w * .84 / shape.width, this.h * .74 / 100);
     const left = (this.w - shape.width * scale) / 2, top = (this.h - 100 * scale) / 2;
-    this.big = Math.max(this.gap * .2, Math.min(this.gap * .62, shape.spacing * scale * .44));
+    const big = Math.max(this.gap * .22, Math.min(this.gap * .85, shape.spacing * scale * .46));
     this.order.forEach((dot, rank) => {
       const d = this.dots[dot], p = shape.points[rank];
-      d.fromX = d.x; d.fromY = d.y; d.fromGlow = d.glow;
       d.toX = p ? left + p[0] * scale : d.homeX;
       d.toY = p ? top + p[1] * scale : d.homeY;
-      d.toGlow = p ? 1 : 0;
-      d.wait = Math.random() * 350;
+      d.toSize = p ? big : this.gap * .13;
+      d.lit = !!p;
     });
-    cancelAnimationFrame(this.frame);
-    if (now || this.still) return this.draw(Infinity);
-    const start = performance.now();
+    if (now || this.still) {
+      for (const d of this.dots) { d.x = d.toX; d.y = d.toY; d.size = d.toSize; }
+      this.draw();
+    } else this.run();
+  }
+
+  run() {
+    if (this.frame || !this.dots.length) return;
+    let last = performance.now();
     const tick = t => {
-      this.draw(t - start);
-      if (t - start < 1400) this.frame = requestAnimationFrame(tick);
+      const moved = t > last ? this.move(Math.min(.05, (t - last) / 1000)) : null;
+      last = t;
+      this.draw();
+      this.frame = moved === null || moved > .05 ? requestAnimationFrame(tick) : 0;
     };
     this.frame = requestAnimationFrame(tick);
   }
 
-  draw(elapsed) {
+  // Every dot eases to its place, pushed aside if the pointer is close.
+  move(seconds) {
+    const reach = Math.min(this.w, this.h) * .3;
+    let most = 0;
+    for (const d of this.dots) {
+      let x = d.toX, y = d.toY;
+      if (this.pointer) {
+        const dx = x - this.pointer[0], dy = y - this.pointer[1], distance = Math.hypot(dx, dy) || 1;
+        if (distance < reach) {
+          const push = (reach - distance) * (.5 + d.speed / 9);
+          x += dx / distance * push;
+          y += dy / distance * push;
+        }
+      }
+      const step = 1 - Math.exp(-d.speed * seconds), moveX = (x - d.x) * step, moveY = (y - d.y) * step;
+      d.x += moveX;
+      d.y += moveY;
+      d.size += (d.toSize - d.size) * step;
+      most = Math.max(most, Math.abs(moveX), Math.abs(moveY), Math.abs(d.toSize - d.size));
+    }
+    return most;
+  }
+
+  draw() {
     const c = this.canvas.getContext('2d'), ratio = devicePixelRatio || 1;
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
-    c.clearRect(0, 0, this.w, this.canvas.height);
-    const moving = [];
-    c.fillStyle = this.count ? '#26306f' : '#5a6cd8';
-    for (const d of this.dots) {
-      const k = Math.min(1, Math.max(0, (elapsed - d.wait) / 950)), e = 1 - (1 - k) ** 3;
-      d.x = d.fromX + (d.toX - d.fromX) * e;
-      d.y = d.fromY + (d.toY - d.fromY) * e;
-      d.glow = d.fromGlow + (d.toGlow - d.fromGlow) * e;
-      if (d.glow > .02) { moving.push(d); continue; }
-      c.fillRect(d.x - this.gap * .16, d.y - this.gap * .16, this.gap * .32, this.gap * .32);
-    }
-    c.fillStyle = '#ffb01f';
-    for (const d of moving) {
-      c.beginPath();
-      c.arc(d.x, d.y, this.gap * .16 + (this.big - this.gap * .16) * d.glow, 0, 7);
-      c.fill();
-    }
+    c.clearRect(0, 0, this.w, this.h);
+    c.fillStyle = '#e58fa6';
+    for (const d of this.dots) if (!d.lit) c.fillRect(d.x - d.size, d.y - d.size, d.size * 2, d.size * 2);
+    c.fillStyle = '#04140d';
+    c.beginPath();
+    for (const d of this.dots) if (d.lit) { c.moveTo(d.x + d.size, d.y); c.arc(d.x, d.y, d.size, 0, 7); }
+    c.fill();
   }
 }

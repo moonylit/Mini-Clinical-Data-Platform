@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .pipeline import DATASET, open_clean
-from .query import RESEARCH_QUESTION, Ledger, Question, answer, answer_in_steps
+from .query import RESEARCH_QUESTION, Ledger, Question, answer, answer_in_steps, options
 
 STATIC = Path(__file__).parent / "static"
 
@@ -21,6 +21,7 @@ def create_app(out):
     everyone = frozenset(p for (p,) in con.execute("SELECT patient_id FROM patients").fetchall())
     ledger = Ledger(everyone)
     research = answer_in_steps(con, RESEARCH_QUESTION, ledger)   # published, so the ledger must know it
+    choices = options(con)
 
     app = FastAPI(title="Mini Clinical Data Platform")
     app.mount("/static", StaticFiles(directory=STATIC))
@@ -42,6 +43,11 @@ def create_app(out):
     @app.get("/research-question")
     def research_question():
         return {"question": RESEARCH_QUESTION.model_dump(exclude_defaults=True), **research}
+
+    @app.get("/options")
+    def names_to_pick():
+        """Diagnoses, drugs and lab tests by name, for the page's menus."""
+        return choices
 
     def saved(name):
         if not (out / name).exists():

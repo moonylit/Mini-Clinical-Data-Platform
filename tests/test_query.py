@@ -31,6 +31,15 @@ def test_page_and_its_files_load(client):
         assert client.get(path).status_code == 200
 
 
+def test_menus_only_list_what_enough_patients_have(hospital):
+    hospital.drug("p00", name="Raredrug 10 MG Oral Tablet", code="999")
+    hospital.run()
+    menus = TestClient(create_app(hospital.out)).get("/options").json()
+    assert menus["diagnosis"] == [{"code": "44054006", "name": "Type 2 diabetes"}]
+    assert [d["code"] for d in menus["drug"]] == ["metformin"]
+    assert menus["lab"] == [{"code": "4548-4", "name": "HbA1c", "unit": "%"}]
+
+
 def test_small_and_zero_counts_look_the_same(client):
     small = ask(client, drug="metformin", gender="M")
     assert small["status"] == "refused"

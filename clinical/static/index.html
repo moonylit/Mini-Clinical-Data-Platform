@@ -4,93 +4,115 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mini Clinical Data Platform</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><circle cx='4' cy='4' r='3.4' fill='%23ffb01f'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><rect width='4' height='8' fill='%2300a86b'/><rect x='4' width='4' height='8' fill='%23ffd6e0'/></svg>">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<div class="stage">
-  <figure class="field">
-    <canvas id="dots" role="img" aria-label="One dot for each patient"></canvas>
-    <div id="refused" class="bar" hidden>Refused</div>
-    <figcaption id="caption" aria-live="polite">One dot is one synthetic patient.</figcaption>
-  </figure>
+<header class="hero">
+  <div class="pitch">
+    <nav>
+      <strong>Mini Clinical Data Platform</strong>
+      <a href="#how">How it works</a><a href="#ask">Ask</a><a href="#attack-part">Attack it</a><a href="#checks">Checks</a>
+    </nav>
+    <div>
+      <h1><span>Ask hospital records a question.</span> <span>Get a number, never a person.</span></h1>
+      <p>This platform takes four messy hospital files, cleans them, hides who every patient is, and then answers medical questions with safe totals.</p>
+      <div class="actions"><a class="button" href="#ask">Ask a question</a><a class="button line" href="#attack-part">Try to expose a patient</a></div>
+    </div>
+  </div>
+  <div class="result">
+    <div class="asked">
+      <h2>The research question</h2>
+      <p id="question">How many patients aged 18 or over when they started metformin, with type 2 diabetes, had at least one HbA1c above 5.7% after their first metformin date?</p>
+    </div>
+    <figure class="field">
+      <canvas id="dots" role="img" aria-label="The answer, drawn with one dot for each patient"></canvas>
+      <div class="refused" id="hero-refused" hidden>Refused</div>
+    </figure>
+    <p class="caption" id="caption" aria-live="polite">One dot is one synthetic patient.</p>
+    <ol class="funnel" id="steps"></ol>
+  </div>
+</header>
 
-  <main>
-    <header>Mini Clinical Data Platform</header>
+<section id="how" class="band">
+  <h2>What happens to one patient's record</h2>
+  <p class="lead">Follow a made-up patient, Asha, from the raw files to the final number.</p>
+  <div class="story">
+    <ol class="stages" id="stages"></ol>
+    <div class="record" id="record" aria-live="off">
+      <div class="tab" id="record-tab"></div>
+      <p id="stage-text"></p>
+      <dl id="record-rows"></dl>
+      <div class="total" id="record-total" hidden><b>+1</b><span>Asha is now one more in a total. The page and its API give out nothing else.</span></div>
+    </div>
+  </div>
+</section>
 
-    <section id="answer-part">
-      <h1><span id="answer">…</span> patients had an HbA1c above 5.7% after starting metformin.</h1>
-      <p>All of them have type 2 diabetes, and were 18 or over at their first dose. A test only counts if it was on a later day.</p>
-      <h2>How the patients narrow down</h2>
-      <ol class="steps" id="steps"></ol>
-      <p class="small">When a step's count could expose a few people, it gets no number and is joined to the next step.</p>
-      <button class="plain" id="replay">Play again</button>
-    </section>
-
-    <section>
-      <h2>Try to find one patient</h2>
-      <p>A few metformin patients never had an HbA1c test. An attacker asks four questions to corner them. The replies are live.</p>
-      <button id="attack">Run the attack</button>
-      <ol class="talk" id="attacklog" aria-live="polite"></ol>
-    </section>
-
-    <section>
-      <h2>Ask a question</h2>
-      <p>You get a count, never a record. Try one of these:</p>
-      <div class="examples">
-        <button class="plain" data-q="diagnosis=44054006&without_drug=metformin">Diabetes, never on metformin</button>
-        <button class="plain" data-q="drug=simvastatin&min_age=40&max_age=59">Started simvastatin at 40 to 59</button>
-        <button class="plain" data-q="drug=simvastatin&lab=2093-3>200&lab=8480-6>140&lab_after_drug=true">High cholesterol and blood pressure after simvastatin</button>
+<section id="ask" class="ask">
+  <form id="form">
+    <h2>Ask your own question</h2>
+    <div class="sentence">
+      <span>How many patients have</span><select name="diagnosis" id="q-diagnosis" aria-label="Diagnosis"></select>
+      <span>and took</span><select name="drug" id="q-drug" aria-label="Drug"></select>
+      <span>and had</span><select name="lab" id="q-lab" aria-label="Lab test"></select>
+      <span class="limit"><select id="q-side" aria-label="Above or below"><option value=">">above</option><option value="<">below</option></select>
+      <input id="q-limit" type="number" step="any" aria-label="Limit" placeholder="any value"><span id="q-unit"></span></span>
+      <select id="q-when" aria-label="When the test was"><option value="">at any time</option><option value="after">after the first dose</option><option value="365">within a year of the first dose</option><option value="730">within two years of the first dose</option></select>
+    </div>
+    <details>
+      <summary>More filters</summary>
+      <div class="more">
+        <label>Also have<select name="diagnosis" id="q-diagnosis2"></select></label>
+        <label>Never had<select name="without_diagnosis" id="q-no-diagnosis"></select></label>
+        <label>Never took<select name="without_drug" id="q-no-drug"></select></label>
+        <label>Never tested for<select name="without_lab" id="q-no-lab"></select></label>
+        <label>Youngest age at first dose<input name="min_age" id="q-min" type="number" min="0" max="90"></label>
+        <label>Oldest age at first dose<input name="max_age" id="q-max" type="number" min="0" max="89"></label>
+        <label>Gender<select name="gender" id="q-gender"><option value="">Any</option><option>F</option><option>M</option></select></label>
       </div>
-      <form id="form">
-        <fieldset>
-          <legend>Patients who have</legend>
-          <label>Diagnosis (SNOMED)<input name="diagnosis" list="diagnoses" placeholder="44054006"></label>
-          <label>Drug (generic name)<input name="drug" placeholder="metformin"></label>
-          <label>Lab result (LOINC)<input name="lab" list="labs" placeholder="4548-4>5.7"></label>
-        </fieldset>
-        <fieldset>
-          <legend>and never had</legend>
-          <label>Diagnosis<input name="without_diagnosis" list="diagnoses"></label>
-          <label>Drug<input name="without_drug"></label>
-          <label>Lab result<input name="without_lab" list="labs"></label>
-        </fieldset>
-        <fieldset>
-          <legend>counted from the first dose</legend>
-          <label>Youngest age<input name="min_age" type="number" min="0" max="90"></label>
-          <label>Oldest age<input name="max_age" type="number" min="0" max="89"></label>
-          <label>Lab within days<input name="within_days" type="number" min="1"></label>
-          <label class="check"><input name="lab_after_drug" type="checkbox" value="true">Lab on a later day than the first dose</label>
-        </fieldset>
-        <fieldset>
-          <legend>of gender</legend>
-          <label class="check"><input type="radio" name="gender" value="" checked>Any</label>
-          <label class="check"><input type="radio" name="gender" value="F">F</label>
-          <label class="check"><input type="radio" name="gender" value="M">M</label>
-        </fieldset>
-        <p class="small">Separate several values with commas. Write lab limits after the code, like 4548-4&gt;5.7&lt;9. With several drugs, the first one sets the first dose.</p>
-        <button>Count patients</button>
-      </form>
-      <datalist id="diagnoses"><option value="44054006">Type 2 diabetes<option value="15777000">Prediabetes<option value="59621000">Hypertension</datalist>
-      <datalist id="labs"><option value="4548-4">HbA1c<option value="2339-0">Glucose<option value="2093-3">Total cholesterol<option value="8480-6">Systolic blood pressure<option value="39156-5">Body mass index</datalist>
-      <ol class="talk" id="log" aria-live="polite"></ol>
-    </section>
-  </main>
-</div>
+    </details>
+    <button class="button">Count patients</button>
+    <div class="examples"><span>Or try</span><div id="examples"></div></div>
+  </form>
+  <div class="reply"><div class="stay" id="reply">
+    <figure class="field">
+      <canvas id="ask-dots" role="img" aria-label="Your answer, drawn with one dot for each patient"></canvas>
+      <div class="refused" id="ask-refused" hidden>Refused</div>
+    </figure>
+    <p class="caption" id="ask-caption" aria-live="polite">Your answer will appear here.</p>
+    <ol class="funnel" id="ask-steps"></ol>
+  </div></div>
+</section>
 
-<div class="proof">
-  <section>
-    <h2>What cleaning did</h2>
-    <p class="big"><b id="read">…</b> rows went in. <b id="removed">…</b> were removed, and every one is logged with a reason.</p>
-    <p class="small" id="leak"></p>
-    <div class="scroll"><table><thead><tr><th>File<th>What happened<th>Rule<th class="n">Rows</tr></thead><tbody id="rules"></tbody></table></div>
-  </section>
-  <section>
-    <h2>Bad inputs</h2>
-    <p class="big" id="badnote">Each one was added to a sample of the data, and the pipeline was run again.</p>
-    <ul class="bad" id="bad"></ul>
-  </section>
-</div>
+<section id="attack-part" class="band dark">
+  <h2>Now try to expose a patient</h2>
+  <p class="lead">A few metformin patients never had an HbA1c test. An attacker wants to find them. They never ask for a name. They only ask for totals, and subtract.</p>
+  <button class="button" id="attack">Run the attack</button>
+  <ol class="attack" id="attacklog"><li class="head"><span>They ask</span><span>What they hope to learn</span><span>The platform replies</span></li></ol>
+  <div class="sum" id="sum">
+    <div><b>215</b><span>took metformin</span></div><i>−</i>
+    <div><b id="sum-hidden">?</b><span>of them had the test</span></div><i>=</i>
+    <div><b>A few people</b><span>exposed, without asking for one name</span></div>
+  </div>
+  <p class="lead" id="verdict" aria-live="polite">The platform remembers every total it has given. It refuses a new one if subtracting would leave fewer than 10 people.</p>
+</section>
+
+<section class="band" id="checks">
+  <h2><span id="read">…</span> rows went in. <span id="removed">…</span> were removed.</h2>
+  <p class="lead">Every other row was kept. Each change below is counted, and each removed row is logged with a reason. <span id="leak"></span></p>
+  <ul class="fixes" id="rules"></ul>
+</section>
+
+<section class="band green">
+  <h2 id="badnote">We tried to break it</h2>
+  <p class="lead" id="badlead">Each bad row was added to a sample of the data, and the whole pipeline was run again.</p>
+  <ul class="bad" id="bad"></ul>
+</section>
+
+<footer class="band dark">
+  <p>All patients are synthetic. Data: Coherent Data Set, MITRE, CC BY 4.0.</p>
+  <a href="/docs">API docs</a>
+</footer>
 <script src="/static/dots.js"></script>
 <script src="/static/page.js"></script>
 </body>
